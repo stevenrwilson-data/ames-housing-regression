@@ -70,72 +70,39 @@ library(lmtest)       # Breusch-Pagan and other specification tests
 library(Matrix)       # required by glmnet
 library(glmnet)       # LASSO and Elastic Net
 library(patchwork)    # combine multiple ggplots into a 2x2 grid
+library(ragg) # saves charts with system fonts (Montserrat, Helvetica)
 
 # ----------------------------------------------------------------------------
 # 2. Brand colors and portfolio plot theme
 # ----------------------------------------------------------------------------
-# Brand colors
+# EDIT 2026-10-29: theme now comes from the shared file srw-charts-theme.R
+# (same file used by every R script on the site). The old inline cream theme
+# was removed.
+# EDIT 2026-10-31: the theme file now lives only in the shared templates
+# folder (github/templates), one level up from this project folder. Run this
+# script with the project folder as the working directory.
+source("../templates/srw-charts-theme.R")
+
+# Role names kept so the plot code below does not change; every value now
+# comes from srw_palette / srw_colors in the shared theme file.
 brand_colors = c(
-  field = "#041F2C",
-  blue = "#08415C",
-  plum = "#511730",
-  brick = "#8E443D",
-  salmon = "#F7A399",
-  sand = "#E0D68A",
-  plate = "#F4F0E6",
-  plum_ink = "#3A0F21"
+  field = srw_palette[4], blue = srw_palette[1], plum = srw_palette[3],
+  brick = srw_palette[2], salmon = srw_palette[2], sand = srw_palette[1],
+  plate = srw_colors[["field"]], plum_ink = srw_palette[5]
 )
 
-# Portfolio plot theme
-portfolio_theme = theme_minimal(base_size = 15) +
-  theme(
-    text = element_text(
-      family = "Montserrat",
-      color = brand_colors["field"]
-    ),
-    plot.title = element_text(
-      family = "Archivo Black",
-      color = brand_colors["plum"],
-      size = 18
-    ),
-    plot.subtitle = element_text(
-      family = "Montserrat",
-      color = brand_colors["field"],
-      size = 13
-    ),
-    plot.caption = element_text(
-      family = "Source Code Pro",
-      color = brand_colors["brick"],
-      size = 11
-    ),
-    axis.title = element_text(
-      family = "Montserrat",
-      color = brand_colors["field"],
-      size = 13
-    ),
-    axis.text = element_text(
-      family = "Montserrat",
-      color = brand_colors["field"],
-      size = 12
-    ),
-    panel.grid.major = element_line(
-      color = brand_colors["salmon"],
-      linewidth = 0.25
-    ),
-    panel.grid.minor = element_blank(),
-    plot.background = element_rect(
-      fill = brand_colors["plate"],
-      color = NA
-    ),
-    panel.background = element_rect(
-      fill = brand_colors["plate"],
-      color = NA
-    )
-  )
+# Portfolio plot theme (EDIT 2026-10-29: from the shared theme file)
+portfolio_theme = theme_srw(base_size = 15)
 # ----------------------------------------------------------------------------
 # 3. Plot-saving helper
 # ----------------------------------------------------------------------------
 save_plot <- function(plot, file, width = 7, height = 7) {
+  
+  # Create the images directory if it does not already exist
+  if (!dir.exists("images")) {
+    dir.create("images")
+  }
+  
   # Wrap long ggplot titles so they stay inside the saved image.
   # Patchwork figures are left alone because their title comes from plot_annotation().
   if (!inherits(plot, "patchwork") && !is.null(plot$labels$title)) {
@@ -144,7 +111,12 @@ save_plot <- function(plot, file, width = 7, height = 7) {
     )
   }
   
-  ggsave(file, plot, width = width, height = height, dpi = 200)
+  # Save the plot in the images directory
+  file <- file.path("images", file)
+  
+  # EDIT 2026-10-29: ggsave_srw (shared theme file) saves with the dark
+  # site background instead of white.
+  ggsave_srw(file, plot, width = width, height = height, dpi = 200)
 }
 
 
@@ -155,7 +127,9 @@ save_plot <- function(plot, file, width = 7, height = 7) {
 # ----------------------------------------------------------------------------
 # 1. Import Ames Housing data
 # ----------------------------------------------------------------------------
-setwd("~/project_3_housing")
+# EDIT 2026-10-29: setwd("~/project_3_housing") removed. Set the working
+# directory to the project-1-ames-housing folder (RStudio: Session >
+# Set Working Directory > To Source File Location) before running.
 data = read_excel("AmesHousing.xls")
 
 # ----------------------------------------------------------------------------
@@ -530,17 +504,17 @@ nrow(data)
 # ----------------------------------------------------------------------------
 # Distribution of SalePrice
 plot_saleprice = ggplot(data, aes(x = SalePrice)) +
-  geom_histogram(bins = 40, fill = brand_colors["blue"], color = "white") +
+  geom_histogram(bins = 40, fill = brand_colors["blue"], color = srw_colors[["frame"]]) +  # EDIT 2026-10-29: bar outline from theme
   portfolio_theme +
   labs(title = "Distribution of SalePrice", x = "Sale Price", y = "Count")
-save_plot(plot_saleprice, "Distribution of SalePrice.png")
+save_plot(plot_saleprice, "dist_saleprice.png")
 
 # Log version (usually much better behaved)
 plot_log_saleprice = ggplot(data, aes(x = log(SalePrice))) +
-  geom_histogram(bins = 40, fill = brand_colors["plum"], color = "white") +
+  geom_histogram(bins = 40, fill = brand_colors["plum"], color = srw_colors[["frame"]]) +  # EDIT 2026-10-29: bar outline from theme
   portfolio_theme +
   labs(title = "Distribution of log(SalePrice)", x = "log(Sale Price)", y = "Count")
-save_plot(plot_log_saleprice, "Distribution of log(SalePrice).png")
+save_plot(plot_log_saleprice, "dist_log_saleprice.png")
 
 
 # ----------------------------------------------------------------------------
@@ -581,7 +555,7 @@ plot_top_correlations = ggplot(cor_df, aes(x = reorder(variable, correlation), y
   coord_flip() +
   scale_fill_manual(values = c(
     "Top" = unname(brand_colors["plum"]),
-    "Other" = "grey70"
+    "Other" = unname(srw_palette[4])  # EDIT 2026-10-29: was grey70
   )) +
   portfolio_theme +
   labs(
@@ -591,7 +565,7 @@ plot_top_correlations = ggplot(cor_df, aes(x = reorder(variable, correlation), y
     fill = NULL
   ) +
   theme(legend.position = "none")
-save_plot(plot_top_correlations, "Top Correlations with log(SalePrice).png")
+save_plot(plot_top_correlations, "top_correlations.png")
 
 
 # Variables with correlation > 0.60 to log(SalePrice)
@@ -610,11 +584,18 @@ names(cor_long) = c("Var1", "Var2", "Correlation")
 
 # Plot
 plot_top_predictor_correlations = ggplot(cor_long, aes(x = Var1, y = Var2, fill = Correlation)) +
-  geom_tile(color = "white") +
-  geom_text(aes(label = round(Correlation, 2)), size = 3, color = "black") +
+  geom_tile(color = srw_colors[["frame"]]) +  # EDIT 2026-10-29: was white
+  # EDIT 2026-10-29: was black. Dark text (theme field colour) on the light
+  # tiles where |r| > 0.8 (the diagonal and the 0.89 garage pair), light
+  # theme tick colour everywhere else, so every value stays readable.
+  geom_text(aes(label = round(Correlation, 2),
+                color = abs(Correlation) > 0.8), size = 3) +
+  scale_color_manual(values = c(`TRUE` = srw_colors[["field"]],
+                                `FALSE` = srw_colors[["tick"]]),
+                     guide = "none") +
   scale_fill_gradient2(
     low = brand_colors["plum"],
-    mid = "white",
+    mid = srw_colors[["panel"]],  # EDIT 2026-10-29: was white
     high = brand_colors["blue"],
     midpoint = 0,
     limits = c(-1, 1)
@@ -634,7 +615,7 @@ plot_top_predictor_correlations = ggplot(cor_long, aes(x = Var1, y = Var2, fill 
     fill = "r"
   ) +
   coord_fixed()
-save_plot(plot_top_predictor_correlations, "Correlations among top predictors (r > 0.60).png")
+save_plot(plot_top_predictor_correlations, "predictor_correlations.png")
 
 
 # ============================================================================
@@ -787,10 +768,12 @@ p1 <- ggplot(diag_df, aes(x = fitted, y = residuals)) +
   geom_point(alpha = 0.5, color = brand_colors["blue"]) +
   geom_hline(yintercept = 0, linetype = "dashed", color = brand_colors["plum"]) +
   geom_smooth(se = FALSE, color = brand_colors["brick"], linewidth = 0.8) +
-  geom_text(data = label_df, aes(label = obs), nudge_y = 0.03, size = 3.5) +
+  # EDIT 2026-10-29: label colour from theme (default black was invisible on navy)
+  geom_text(data = label_df, aes(label = obs), nudge_y = 0.03, size = 3.5,
+            color = srw_colors[["salmon"]]) +
   portfolio_theme +
   labs(title = "Residuals vs Fitted", x = "Fitted values", y = "Residuals")
-save_plot(p1, "Residuals vs Fitted.png")
+save_plot(p1, "resid_vs_fitted.png")
 
 # ----------------------------------------------------------------------------
 # 2. Normal Q-Q
@@ -802,10 +785,12 @@ qq_label <- qq_df[qq_df$obs %in% label_df$obs, ]
 p2 <- ggplot(qq_df, aes(x = theoretical, y = std_resid)) +
   geom_point(alpha = 0.5, color = brand_colors["blue"]) +
   geom_abline(slope = 1, intercept = 0, color = brand_colors["plum"]) +
-  geom_text(data = qq_label, aes(label = obs), nudge_y = 0.25, size = 3.5) +
+  # EDIT 2026-10-29: label colour from theme (default black was invisible on navy)
+  geom_text(data = qq_label, aes(label = obs), nudge_y = 0.25, size = 3.5,
+            color = srw_colors[["salmon"]]) +
   portfolio_theme +
   labs(title = "Normal Q-Q", x = "Theoretical Quantiles", y = "Standardized Residuals")
-save_plot(p2, "Normal Q-Q.png")
+save_plot(p2, "normal_qq.png")
 
 # ----------------------------------------------------------------------------
 # 3. Scale-location
@@ -814,10 +799,11 @@ p3 <- ggplot(diag_df, aes(x = fitted, y = sqrt(abs(std_resid)))) +
   geom_point(alpha = 0.5, color = brand_colors["blue"]) +
   geom_smooth(se = FALSE, color = brand_colors["brick"], linewidth = 0.8) +
   geom_text(data = transform(label_df, y = sqrt(abs(std_resid))),
-            aes(x = fitted, y = y, label = obs), nudge_y = 0.05, size = 3.5) +
+            aes(x = fitted, y = y, label = obs), nudge_y = 0.05, size = 3.5,
+            color = srw_colors[["salmon"]]) +  # EDIT 2026-10-29: label colour from theme
   portfolio_theme +
   labs(title = "Scale-Location", x = "Fitted values", y = expression(sqrt("|Std. Residuals|")))
-save_plot(p3, "Scale-Location.png")
+save_plot(p3, "scale_location.png")
 
 # ----------------------------------------------------------------------------
 # 4. Residuals vs leverage
@@ -825,10 +811,12 @@ save_plot(p3, "Scale-Location.png")
 p4 <- ggplot(diag_df, aes(x = leverage, y = std_resid)) +
   geom_point(alpha = 0.5, color = brand_colors["blue"]) +
   geom_hline(yintercept = 0, linetype = "dashed", color = brand_colors["plum"]) +
-  geom_text(data = label_df, aes(label = obs), nudge_y = 0.3, hjust = 1, size = 3.5) +
+  # EDIT 2026-10-29: label colour from theme (default black was invisible on navy)
+  geom_text(data = label_df, aes(label = obs), nudge_y = 0.3, hjust = 1, size = 3.5,
+            color = srw_colors[["salmon"]]) +
   portfolio_theme +
   labs(title = "Residuals vs Leverage", x = "Leverage", y = "Standardized Residuals")
-save_plot(p4, "Residuals vs Leverage.png")
+save_plot(p4, "resid_vs_leverage.png")
 
 # Combine into 2x2
 diagnostics_plot = (p1 + p2) / (p3 + p4) +
@@ -839,7 +827,7 @@ diagnostics_plot = (p1 + p2) / (p3 + p4) +
 
 save_plot(
   diagnostics_plot,
-  "Diagnostics — LASSO + BIC back.png",
+  "diagnostics_4panel.png",
   width = 10,
   height = 10
 )
@@ -873,7 +861,8 @@ cook_plot = ggplot(diag_df, aes(x = obs, y = cooksd)) +
     data = top6,
     aes(label = obs),
     nudge_y = 0.008,
-    size = 3.5
+    size = 3.5,
+    color = srw_colors[["salmon"]]  # EDIT 2026-10-29: label colour from theme
   ) +
   coord_cartesian(ylim = c(0, 0.55)) +
   portfolio_theme +
@@ -885,7 +874,7 @@ cook_plot = ggplot(diag_df, aes(x = obs, y = cooksd)) +
   annotate("text", x = n * 0.75, y = 0.52,
            label = "Cook's D = 0.5",
            color = brand_colors["plum"], size = 3.5)
-save_plot(cook_plot, "Cook's Distance — LASSO + BIC back.png")
+save_plot(cook_plot, "cooks_distance.png")
 
 # ----------------------------------------------------------------------------
 # 6. Residuals by sale condition
@@ -933,7 +922,7 @@ plot_residuals_by_condition = ggplot(plot_df, aes(x = Sale_Condition_label, y = 
     legend.position = "none",
     plot.title.position = "plot"
   )
-save_plot(plot_residuals_by_condition, "Residuals by Sale Condition — LASSO + BIC back.png")
+save_plot(plot_residuals_by_condition, "resid_by_sale_condition.png")
 
 # ----------------------------------------------------------------------------
 # 7. Breusch-Pagan test
@@ -1048,18 +1037,24 @@ plot_predicted_vs_actual = ggplot(test_fit_df, aes(x = observed, y = predicted))
     color = brand_colors["brick"],
     linewidth = 0.8
   ) +
+  # EDIT 2026-10-29: fixed axes 10.5 to 13.4 with ticks every 0.5, matching
+  # the Python chart (ames_mlr.py section H) so both are drawn on identical axes.
+  scale_x_continuous(breaks = seq(10.5, 13, by = 0.5)) +
+  scale_y_continuous(breaks = seq(10.5, 13, by = 0.5)) +
+  coord_equal(xlim = c(10.5, 13.4), ylim = c(10.5, 13.4), expand = FALSE) +
   portfolio_theme +
   labs(
-    title = "Predicted vs Actual — Test Set",
+    title = "Predicted vs Actual — Test Set (R)",
     subtitle = paste0(
       "Test RMSE = $", format(round(test_rmse), big.mark = ","),
-      "  |  Test MAPE = ", round(test_mape, 1), "%",
+      # EDIT 2026-10-29: MAPE to two decimals (7.75%), matching Python's 7.70%
+      "  |  Test MAPE = ", sprintf("%.2f", test_mape), "%",
       "\nVisual spread reflects proportional error"
     ),
     x = "Observed log(SalePrice)",
     y = "Predicted log(SalePrice)"
   )
-save_plot(plot_predicted_vs_actual, "Predicted vs Actual (Test Set, log scale) — LASSO + BIC back.png")
+save_plot(plot_predicted_vs_actual, "predicted_vs_actual_test_r.png")
 
 # ----------------------------------------------------------------------------
 # 3. Standardized coefficient plot
@@ -1101,7 +1096,7 @@ plot_strongest_predictors = ggplot(coef_plot, aes(x = term, y = std_estimate)) +
     x = NULL,
     y = "Standardized coefficient"
   )
-save_plot(plot_strongest_predictors, "Strongest Predictors in the Final BIC Model.png")
+save_plot(plot_strongest_predictors, "strongest_predictors.png")
 
 # ----------------------------------------------------------------------------
 # 4. Error metrics by SalePrice tercile
@@ -1153,6 +1148,9 @@ cat("Baseline (Overall_Qual + Gr_Liv_Area)\n")
 cat("Test RMSE: $", format(round(baseline_rmse), big.mark = ","), "\n")
 cat("Test MAPE: ", round(baseline_mape, 1), "%\n", sep = "")
 
+
+
+
 # ============================================================================
 # H. Pre-registered exploratory comparison
 # ============================================================================
@@ -1162,67 +1160,229 @@ cat("Test MAPE: ", round(baseline_mape, 1), "%\n", sep = "")
 # ----------------------------------------------------------------------------
 
 # This exploratory comparison was specified after the main analysis was
-# complete but before these additional models were run.
+# complete but before these additional models were evaluated on the test set.
 #
 # All three predictor rankings below are computed from the training data only.
 # None of the ranking rules uses test-set performance.
-# The ranking and evaluation rule was specified before running this section.
+# The ranking and evaluation rule was specified before running this comparison.
 # Therefore, the three additional test-set evaluations are legitimate
 # out-of-sample estimates rather than protocol violations.
 #
-# This section is read-only with respect to the completed analysis:
-# it does not modify train, test, ols_bic, or any other existing object.
-# All temporary objects are created inside a local environment and disappear
-# after this section finishes.
+# AMENDMENT 1 — ZERO-VARIANCE PREDICTORS:
+# Predictors with zero variance in the training set are excluded from the
+# ranking pool because none of the three ranking procedures can be computed
+# for a predictor with SD = 0: Pearson correlation is undefined,
+# standardization divides by zero, and a constant column contributes no
+# information to a model and would produce a rank-deficient fit if forced in.
+#
+# This removes columns that were never viable candidates rather than
+# discarding informative predictors, so the ranking pool loses no information.
+#
+# This amendment is justified solely by a training-set feasibility fact.
+# No test-set performance had been observed for any of the three exploratory
+# models when the amendment was made. It is recorded explicitly as an
+# amendment to the original pre-registered rule rather than presented as part
+# of the original rule.
+#
+# AMENDMENT 2 — EXACT LINEAR DEPENDENCIES:
+# After zero-variance columns are removed, exact linear dependencies in the
+# training predictor matrix are identified once using QR decomposition.
+# Columns identified as dependent are removed from the shared ranking pool
+# because their coefficients cannot be uniquely estimated in the full
+# standardized OLS model. These columns add no independent information to
+# the design matrix because each is an exact linear combination of other
+# columns already present.
+#
+# This second amendment is also justified solely by a training-set feasibility
+# fact. No test-set RMSE or MAPE from any of the three exploratory models had
+# been observed when it was made. It is recorded explicitly as an amendment
+# rather than presented as part of the original pre-registered rule.
+#
+# Both filters are applied once before any ranking is performed. The resulting
+# single shared predictor pool is used identically by all three rankings.
+#
+# Treatment contrasts are used when constructing the design matrix so one
+# reference level is omitted for each factor. This prevents the artificial
+# rank deficiency that would result from combining a complete set of factor
+# dummy variables with an intercept.
+#
+# This section does not modify train, test, ols_bic, or any other existing
+# object. All temporary objects are created inside a local environment.
 
 local({
   
   # --------------------------------------------------------------------------
-  # Rebuild the full training design matrix used by the original LASSO stage
+  # Build the full cleaned training predictor matrix
   # --------------------------------------------------------------------------
   
-  # Use the same cleaned predictor pool and model-matrix specification as the
-  # original LASSO analysis. These are design-matrix columns, including the
-  # dummy variables created from categorical predictors.
-  explore_x_train <- model.matrix(
-    log(SalePrice) ~ . - 1,
+  # Build the predictor matrix using treatment contrasts, then remove the
+  # model-matrix intercept so the ranking pool contains predictors only.
+  explore_x_train_full <- model.matrix(
+    log(SalePrice) ~ .,
     data = train
-  )
+  )[, -1, drop = FALSE]
   
   explore_y_train <- log(train$SalePrice)
   
-  # Stop rather than silently changing the ranking rule if the design matrix
-  # contains duplicate column names.
-  if (anyDuplicated(colnames(explore_x_train)) > 0) {
+  cat("\n============================================================\n")
+  cat("EXPLORATORY PREDICTOR POOL SIZE\n")
+  cat("============================================================\n")
+  
+  cat(
+    "Columns before zero-variance filter:",
+    ncol(explore_x_train_full),
+    "\n"
+  )
+  
+  # Stop if duplicate predictor names exist.
+  if (anyDuplicated(colnames(explore_x_train_full)) > 0) {
     stop(
       "Exploratory comparison stopped: the training design matrix contains ",
       "duplicate predictor names."
     )
   }
   
-  # Pearson correlation and standardized coefficients are undefined for
-  # predictors with zero variance. Report them and stop rather than dropping
-  # them or substituting another ranking rule.
-  explore_sd <- apply(explore_x_train, 2, sd)
   
-  if (any(!is.finite(explore_sd) | explore_sd == 0)) {
+  # --------------------------------------------------------------------------
+  # Amendment 1: remove zero-variance training columns
+  # --------------------------------------------------------------------------
+  
+  # Identify zero-variance or undefined-variance predictors using training
+  # data only.
+  explore_sd_full <- apply(
+    explore_x_train_full,
+    2,
+    sd
+  )
+  
+  explore_zero_var <- names(
+    explore_sd_full[
+      !is.finite(explore_sd_full) |
+        explore_sd_full == 0
+    ]
+  )
+  
+  # Print the excluded columns so the amendment remains visible in the output.
+  cat("\n============================================================\n")
+  cat("ZERO-VARIANCE TRAINING COLUMNS EXCLUDED FROM RANKING POOL\n")
+  cat("============================================================\n")
+  
+  if (length(explore_zero_var) > 0) {
+    print(explore_zero_var)
+  } else {
+    cat("None\n")
+  }
+  
+  # Remove the zero-variance columns once.
+  explore_x_nzv <- explore_x_train_full[
+    ,
+    !colnames(explore_x_train_full) %in% explore_zero_var,
+    drop = FALSE
+  ]
+  
+  cat(
+    "Columns after zero-variance filter:",
+    ncol(explore_x_nzv),
+    "\n"
+  )
+  
+  
+  # --------------------------------------------------------------------------
+  # Amendment 2: remove exact linear dependencies
+  # --------------------------------------------------------------------------
+  
+  # Standardize the remaining training predictors solely to identify exact
+  # dependencies in the same structure required by Ranking 3.
+  explore_dependency_std <- scale(
+    explore_x_nzv
+  )
+  
+  explore_dependency_design <- cbind(
+    `(Intercept)` = 1,
+    explore_dependency_std
+  )
+  
+  explore_dependency_qr <- qr(
+    explore_dependency_design
+  )
+  
+  explore_n_dependent <- ncol(explore_dependency_design) -
+    explore_dependency_qr$rank
+  
+  cat("\n============================================================\n")
+  cat("EXACT LINEAR DEPENDENCIES EXCLUDED FROM RANKING POOL\n")
+  cat("============================================================\n")
+  
+  if (explore_n_dependent > 0) {
     
-    explore_bad_sd <- names(
-      explore_sd[!is.finite(explore_sd) | explore_sd == 0]
+    explore_dependent <- colnames(explore_dependency_design)[
+      explore_dependency_qr$pivot[
+        (explore_dependency_qr$rank + 1):
+          ncol(explore_dependency_design)
+      ]
+    ]
+    
+    # The intercept is not a predictor and therefore is not part of the
+    # predictor-removal list.
+    explore_dependent_predictors <- setdiff(
+      explore_dependent,
+      "(Intercept)"
     )
     
-    cat(
-      "\nExploratory comparison stopped.\n",
-      "The following full-design-matrix predictors have zero or undefined ",
-      "training-set variance:\n\n",
-      sep = ""
-    )
+    print(explore_dependent_predictors)
     
-    print(explore_bad_sd)
+  } else {
     
+    explore_dependent_predictors <- character(0)
+    
+    cat("None\n")
+  }
+  
+  # Construct one final shared predictor pool used identically by all three
+  # ranking procedures.
+  explore_pool_vars <- setdiff(
+    colnames(explore_x_nzv),
+    explore_dependent_predictors
+  )
+  
+  explore_x_train <- explore_x_nzv[
+    ,
+    explore_pool_vars,
+    drop = FALSE
+  ]
+  
+  cat(
+    "Columns after both exclusions:",
+    ncol(explore_x_train),
+    "\n"
+  )
+  
+  
+  # --------------------------------------------------------------------------
+  # Verify that the shared training pool is full rank
+  # --------------------------------------------------------------------------
+  
+  explore_verify_std <- scale(
+    explore_x_train
+  )
+  
+  explore_verify_design <- cbind(
+    `(Intercept)` = 1,
+    explore_verify_std
+  )
+  
+  explore_verify_fit <- lm.fit(
+    x = explore_verify_design,
+    y = explore_y_train
+  )
+  
+  if (
+    explore_verify_fit$rank <
+    ncol(explore_verify_design)
+  ) {
     stop(
-      "The requested marginal-correlation and standardized-coefficient ",
-      "rankings cannot be computed as specified. No alternate rule was used."
+      "Exploratory comparison stopped: the shared predictor pool remains ",
+      "rank deficient after the documented training-only exclusions."
     )
   }
   
@@ -1231,18 +1391,20 @@ local({
   # Ranking 1: marginal correlation
   # --------------------------------------------------------------------------
   
-  # Compute the absolute Pearson correlation of every training predictor with
-  # log(SalePrice), rank from largest to smallest, and retain the top 20.
+  # Compute the absolute Pearson correlation between every predictor in the
+  # shared training pool and log(SalePrice).
   explore_cor <- cor(
     explore_x_train,
     explore_y_train,
     method = "pearson"
   )[, 1]
   
-  # Stop if any correlation is undefined rather than substituting another rule.
+  # Stop if any correlation remains undefined.
   if (any(!is.finite(explore_cor))) {
     
-    explore_bad_cor <- names(explore_cor[!is.finite(explore_cor)])
+    explore_bad_cor <- names(
+      explore_cor[!is.finite(explore_cor)]
+    )
     
     cat(
       "\nExploratory comparison stopped.\n",
@@ -1258,13 +1420,13 @@ local({
     )
   }
   
+  # Rank from largest to smallest absolute correlation.
   explore_cor_rank <- sort(
     abs(explore_cor),
     decreasing = TRUE
   )
   
-  # A tie exactly at the 20-variable cutoff would make the requested top-20
-  # set ambiguous because no further tie-breaking rule was specified.
+  # Stop if an exact tie at the cutoff makes the top 20 ambiguous.
   if (
     length(explore_cor_rank) > 20 &&
     explore_cor_rank[20] == explore_cor_rank[21]
@@ -1275,14 +1437,16 @@ local({
     )
   }
   
-  explore_top20_cor <- names(explore_cor_rank)[1:20]
+  explore_top20_cor <- names(
+    explore_cor_rank
+  )[1:20]
   
   
   # --------------------------------------------------------------------------
   # Ranking 2: LASSO entry order
   # --------------------------------------------------------------------------
   
-  # Fit a standard LASSO path using training data only.
+  # Fit a LASSO path using the same shared training predictor pool.
   # No cross-validation is used for this ranking.
   explore_lasso_path <- glmnet::glmnet(
     x = explore_x_train,
@@ -1290,11 +1454,12 @@ local({
     alpha = 1
   )
   
-  explore_beta <- as.matrix(explore_lasso_path$beta)
+  explore_beta <- as.matrix(
+    explore_lasso_path$beta
+  )
   
-  # Record the first time each predictor receives a non-zero coefficient as
-  # lambda decreases. Within the same lambda step, rank newly entering
-  # predictors by absolute coefficient magnitude at that step.
+  # Record predictors in the order in which they first receive non-zero
+  # coefficients as lambda decreases.
   explore_entered <- character(0)
   
   for (explore_j in seq_len(ncol(explore_beta))) {
@@ -1310,18 +1475,24 @@ local({
     
     if (length(explore_new) > 0) {
       
+      # Break ties within a lambda step by absolute coefficient magnitude at
+      # that same lambda step.
       explore_new_abs <- abs(
         explore_beta[explore_new, explore_j]
       )
       
       explore_new <- explore_new[
-        order(explore_new_abs, decreasing = TRUE)
+        order(
+          explore_new_abs,
+          decreasing = TRUE
+        )
       ]
       
-      # If an unresolved coefficient-magnitude tie would cross the top-20
-      # boundary, stop instead of inventing an additional ranking rule.
-      explore_remaining <- 20 - length(explore_entered)
+      explore_remaining <- 20 -
+        length(explore_entered)
       
+      # Stop if an unresolved coefficient-magnitude tie crosses the top-20
+      # boundary.
       if (
         explore_remaining > 0 &&
         length(explore_new) > explore_remaining
@@ -1368,10 +1539,12 @@ local({
   # Ranking 3: standardized coefficient magnitude
   # --------------------------------------------------------------------------
   
-  # Standardize every predictor from the full cleaned training design matrix.
-  explore_x_std <- scale(explore_x_train)
+  # Standardize every predictor in the same shared training predictor pool.
+  explore_x_std <- scale(
+    explore_x_train
+  )
   
-  # Fit OLS using all standardized training predictors.
+  # Fit full OLS using all standardized predictors in the shared pool.
   explore_std_design <- cbind(
     `(Intercept)` = 1,
     explore_x_std
@@ -1382,9 +1555,11 @@ local({
     y = explore_y_train
   )
   
-  # A rank-deficient fit would make individual standardized coefficients
-  # non-unique. Stop rather than changing the model or ranking rule.
-  if (explore_std_fit$rank < ncol(explore_std_design)) {
+  # Retain the rank-deficiency guard.
+  if (
+    explore_std_fit$rank <
+    ncol(explore_std_design)
+  ) {
     stop(
       "Exploratory comparison stopped: full standardized OLS is rank ",
       "deficient, so standardized coefficient magnitudes cannot be ranked ",
@@ -1394,6 +1569,7 @@ local({
   
   explore_std_coef <- explore_std_fit$coefficients[-1]
   
+  # Stop if any standardized coefficient is not finite.
   if (any(!is.finite(explore_std_coef))) {
     stop(
       "Exploratory comparison stopped: at least one standardized OLS ",
@@ -1401,12 +1577,13 @@ local({
     )
   }
   
+  # Rank by absolute standardized coefficient magnitude.
   explore_std_rank <- sort(
     abs(explore_std_coef),
     decreasing = TRUE
   )
   
-  # Stop on an unresolved exact tie at the top-20 cutoff.
+  # Stop if an exact tie at the cutoff makes the top 20 ambiguous.
   if (
     length(explore_std_rank) > 20 &&
     explore_std_rank[20] == explore_std_rank[21]
@@ -1417,16 +1594,19 @@ local({
     )
   }
   
-  explore_top20_std <- names(explore_std_rank)[1:20]
+  explore_top20_std <- names(
+    explore_std_rank
+  )[1:20]
   
   
   # --------------------------------------------------------------------------
-  # Lock the three training-only rankings before examining the test set
+  # Print the three training-only rankings
   # --------------------------------------------------------------------------
   
   cat("\n============================================================\n")
   cat("TOP 20 — MARGINAL CORRELATION\n")
   cat("============================================================\n")
+  
   cat(
     paste0(
       seq_along(explore_top20_cor),
@@ -1435,12 +1615,14 @@ local({
     ),
     sep = "\n"
   )
+  
   cat("\n")
   
   
   cat("\n============================================================\n")
   cat("TOP 20 — LASSO ENTRY ORDER\n")
   cat("============================================================\n")
+  
   cat(
     paste0(
       seq_along(explore_top20_lasso),
@@ -1449,12 +1631,14 @@ local({
     ),
     sep = "\n"
   )
+  
   cat("\n")
   
   
   cat("\n============================================================\n")
   cat("TOP 20 — STANDARDIZED COEFFICIENT MAGNITUDE\n")
   cat("============================================================\n")
+  
   cat(
     paste0(
       seq_along(explore_top20_std),
@@ -1463,11 +1647,12 @@ local({
     ),
     sep = "\n"
   )
+  
   cat("\n")
   
   
   # --------------------------------------------------------------------------
-  # Pairwise overlap and Overall_Cond membership
+  # Pairwise overlap between ranking methods
   # --------------------------------------------------------------------------
   
   explore_overlap <- data.frame(
@@ -1477,20 +1662,40 @@ local({
       "LASSO entry vs standardized coefficient"
     ),
     Overlap = c(
-      length(intersect(explore_top20_cor, explore_top20_lasso)),
-      length(intersect(explore_top20_cor, explore_top20_std)),
-      length(intersect(explore_top20_lasso, explore_top20_std))
+      length(
+        intersect(
+          explore_top20_cor,
+          explore_top20_lasso
+        )
+      ),
+      length(
+        intersect(
+          explore_top20_cor,
+          explore_top20_std
+        )
+      ),
+      length(
+        intersect(
+          explore_top20_lasso,
+          explore_top20_std
+        )
+      )
     )
   )
   
   cat("\n============================================================\n")
   cat("PAIRWISE TOP-20 OVERLAP\n")
   cat("============================================================\n")
+  
   print(
     explore_overlap,
     row.names = FALSE
   )
   
+  
+  # --------------------------------------------------------------------------
+  # Overall_Cond membership
+  # --------------------------------------------------------------------------
   
   explore_overall_cond <- data.frame(
     Ranking = c(
@@ -1508,6 +1713,7 @@ local({
   cat("\n============================================================\n")
   cat("OVERALL_COND IN TOP 20\n")
   cat("============================================================\n")
+  
   print(
     explore_overall_cond,
     row.names = FALSE
@@ -1518,27 +1724,50 @@ local({
   # Test-set evaluation
   # --------------------------------------------------------------------------
   
-  # The rankings are now fixed. Build the test design matrix using exactly the
-  # same model-matrix specification as the training data.
-  explore_x_test <- model.matrix(
-    log(SalePrice) ~ . - 1,
+  # The three training-only rankings are now fixed.
+  # Build the test design matrix using the identical treatment-contrast
+  # specification used for the training design matrix.
+  explore_x_test_full <- model.matrix(
+    log(SalePrice) ~ .,
     data = test
-  )
+  )[, -1, drop = FALSE]
   
-  # Stop if the training and test matrices are not structurally identical.
-  if (!identical(colnames(explore_x_train), colnames(explore_x_test))) {
+  # Stop if the training and test design matrices are not structurally
+  # identical.
+  if (
+    !identical(
+      colnames(explore_x_train_full),
+      colnames(explore_x_test_full)
+    )
+  ) {
     stop(
       "Exploratory comparison stopped: training and test design matrices ",
       "do not contain identical predictor columns."
     )
   }
   
+  # Apply exactly the same training-derived shared ranking pool to the test
+  # matrix. No test-set variance or performance information is used.
+  explore_x_test <- explore_x_test_full[
+    ,
+    explore_pool_vars,
+    drop = FALSE
+  ]
+  
   explore_y_test_dollars <- test$SalePrice
   
   
-  # Fit plain OLS on the original unstandardized predictor columns selected by
-  # each training-only ranking and return dollar-scale test RMSE and MAPE.
-  explore_score_model <- function(explore_vars, explore_name) {
+  # --------------------------------------------------------------------------
+  # Function to refit and evaluate each top-20 model
+  # --------------------------------------------------------------------------
+  
+  # Fit plain OLS using the selected 20 predictors on their original,
+  # unstandardized scale. Back-transform predictions with exp() before
+  # calculating dollar-scale RMSE and MAPE.
+  explore_score_model <- function(
+    explore_vars,
+    explore_name
+  ) {
     
     explore_train_20 <- explore_x_train[
       ,
@@ -1552,7 +1781,7 @@ local({
       drop = FALSE
     ]
     
-    # Include an intercept and fit ordinary least squares.
+    # Add an intercept and fit ordinary least squares.
     explore_design_train <- cbind(
       `(Intercept)` = 1,
       explore_train_20
@@ -1563,8 +1792,11 @@ local({
       y = explore_y_train
     )
     
-    # Stop if one of the requested 20-predictor OLS models is rank deficient.
-    if (explore_fit$rank < ncol(explore_design_train)) {
+    # Retain the rank-deficiency guard for each top-20 model.
+    if (
+      explore_fit$rank <
+      ncol(explore_design_train)
+    ) {
       stop(
         paste0(
           "Exploratory comparison stopped: the ",
@@ -1580,21 +1812,32 @@ local({
     )
     
     explore_log_pred <- drop(
-      explore_design_test %*% explore_fit$coefficients
+      explore_design_test %*%
+        explore_fit$coefficients
     )
     
     # Back-transform predictions to dollars before computing test metrics.
-    explore_pred_dollars <- exp(explore_log_pred)
+    explore_pred_dollars <- exp(
+      explore_log_pred
+    )
     
+    # Dollar-scale test RMSE.
     explore_rmse <- sqrt(
       mean(
-        (explore_y_test_dollars - explore_pred_dollars)^2
+        (
+          explore_y_test_dollars -
+            explore_pred_dollars
+        )^2
       )
     )
     
+    # Dollar-scale test MAPE.
     explore_mape <- mean(
       abs(
-        (explore_y_test_dollars - explore_pred_dollars) /
+        (
+          explore_y_test_dollars -
+            explore_pred_dollars
+        ) /
           explore_y_test_dollars
       )
     ) * 100
@@ -1607,7 +1850,10 @@ local({
   }
   
   
-  # Evaluate exactly the three pre-specified top-20 models.
+  # --------------------------------------------------------------------------
+  # Evaluate the three pre-specified top-20 models
+  # --------------------------------------------------------------------------
+  
   explore_results <- rbind(
     explore_score_model(
       explore_top20_cor,
@@ -1624,6 +1870,10 @@ local({
   )
   
   
+  # --------------------------------------------------------------------------
+  # Print test-set performance
+  # --------------------------------------------------------------------------
+  
   cat("\n============================================================\n")
   cat("TEST-SET PERFORMANCE — THREE PRE-SPECIFIED TOP-20 MODELS\n")
   cat("============================================================\n")
@@ -1635,3 +1885,590 @@ local({
   )
   
 })
+
+
+# ============================================================================
+# R vs Python final-model specification comparison
+# ============================================================================
+
+# This analysis keeps the finalized R BIC model unchanged.
+#
+# The final Python BIC specification contains every predictor in the
+# final R BIC model plus two additional dummy-variable predictors:
+#
+#   Neighborhood_BrkSide
+#   House_Style_2.5Fin
+#
+# R therefore refits that 45-predictor specification on the identical
+# training observations. This allows the two model specifications to be
+# compared using the same fitting engine and the same train/test data.
+
+
+# ----------------------------------------------------------------------------
+# 1. Rebuild the full R design matrices
+# ----------------------------------------------------------------------------
+
+# Recreate the same full model matrix used in the original R analysis.
+x_train_full_compare <- model.matrix(
+  log(SalePrice) ~ . - 1,
+  data = train
+)
+
+x_test_full_compare <- model.matrix(
+  log(SalePrice) ~ . - 1,
+  data = test
+)
+
+# Apply the same column-name cleaning used in the finalized R analysis.
+colnames(x_train_full_compare) <- gsub(
+  "`",
+  "",
+  colnames(x_train_full_compare)
+)
+
+colnames(x_test_full_compare) <- gsub(
+  "`",
+  "",
+  colnames(x_test_full_compare)
+)
+
+colnames(x_train_full_compare) <- gsub(
+  "Year_Remod/Add",
+  "Year_Remod_Add",
+  colnames(x_train_full_compare)
+)
+
+colnames(x_test_full_compare) <- gsub(
+  "Year_Remod/Add",
+  "Year_Remod_Add",
+  colnames(x_test_full_compare)
+)
+
+colnames(x_train_full_compare) <- gsub(
+  "MS_ZoningC \\(all\\)",
+  "MS_Zoning_C_all",
+  colnames(x_train_full_compare)
+)
+
+colnames(x_test_full_compare) <- gsub(
+  "MS_ZoningC \\(all\\)",
+  "MS_Zoning_C_all",
+  colnames(x_test_full_compare)
+)
+
+
+# ----------------------------------------------------------------------------
+# 2. Identify the two predictors present only in the Python BIC model
+# ----------------------------------------------------------------------------
+
+# Find the R model-matrix names corresponding to the two Python-only
+# predictors. Using pattern matching avoids depending on Python's
+# underscore naming convention.
+python_extra_vars <- c(
+  grep(
+    "Neighborhood.*BrkSide",
+    colnames(x_train_full_compare),
+    value = TRUE
+  ),
+  grep(
+    "House_Style.*2\\.5Fin",
+    colnames(x_train_full_compare),
+    value = TRUE
+  )
+)
+
+# The specification requires exactly two additional predictors.
+if (length(python_extra_vars) != 2) {
+  stop(
+    "Expected exactly two Python-only predictors, but found: ",
+    paste(python_extra_vars, collapse = ", ")
+  )
+}
+
+cat("\nPYTHON-ONLY BIC PREDICTORS\n")
+print(python_extra_vars)
+
+
+# ----------------------------------------------------------------------------
+# 3. Construct and fit the 45-predictor Python specification in R
+# ----------------------------------------------------------------------------
+
+# Extract the 43 predictors from the finalized R BIC model.
+r_final_vars <- setdiff(
+  names(coef(final_model)),
+  "(Intercept)"
+)
+
+# The Python final specification is the complete R specification plus
+# the two predictors identified above.
+py_final_vars <- c(
+  r_final_vars,
+  python_extra_vars
+)
+
+# Guard against accidental duplicates.
+py_final_vars <- unique(py_final_vars)
+
+if (length(r_final_vars) != 43) {
+  stop(
+    "Expected 43 predictors in the finalized R BIC model; found ",
+    length(r_final_vars),
+    "."
+  )
+}
+
+if (length(py_final_vars) != 45) {
+  stop(
+    "Expected 45 predictors in the Python specification; found ",
+    length(py_final_vars),
+    "."
+  )
+}
+
+# Verify that every required predictor exists in both design matrices.
+missing_train <- setdiff(
+  py_final_vars,
+  colnames(x_train_full_compare)
+)
+
+missing_test <- setdiff(
+  py_final_vars,
+  colnames(x_test_full_compare)
+)
+
+if (length(missing_train) > 0) {
+  stop(
+    "Missing training predictors: ",
+    paste(missing_train, collapse = ", ")
+  )
+}
+
+if (length(missing_test) > 0) {
+  stop(
+    "Missing test predictors: ",
+    paste(missing_test, collapse = ", ")
+  )
+}
+
+# Build the 45-predictor training frame.
+py_train_df <- as.data.frame(
+  x_train_full_compare[
+    ,
+    py_final_vars,
+    drop = FALSE
+  ]
+)
+
+# Fit the Python-selected specification using R's ordinary least squares.
+final_model_py <- lm(
+  y_train ~ .,
+  data = py_train_df
+)
+
+cat("\n============================================================\n")
+cat("PYTHON BIC SPECIFICATION REFIT IN R\n")
+cat("============================================================\n")
+
+cat(
+  "R final-model predictors:",
+  length(r_final_vars),
+  "\n"
+)
+
+cat(
+  "Python-specification predictors:",
+  length(py_final_vars),
+  "\n"
+)
+
+summary(final_model_py)
+
+
+# ----------------------------------------------------------------------------
+# 4. Generate test-set predictions from both specifications
+# ----------------------------------------------------------------------------
+
+# Test matrix for the finalized 43-predictor R model.
+r_test_df <- as.data.frame(
+  x_test_full_compare[
+    ,
+    r_final_vars,
+    drop = FALSE
+  ]
+)
+
+# Test matrix for the 45-predictor Python specification.
+py_test_df <- as.data.frame(
+  x_test_full_compare[
+    ,
+    py_final_vars,
+    drop = FALSE
+  ]
+)
+
+# Predict on the model's log(SalePrice) scale.
+pred_r_log <- predict(
+  final_model,
+  newdata = r_test_df
+)
+
+pred_py_log <- predict(
+  final_model_py,
+  newdata = py_test_df
+)
+
+# Back-transform to dollars.
+pred_r_dollars <- exp(pred_r_log)
+pred_py_dollars <- exp(pred_py_log)
+
+actual_dollars <- test$SalePrice
+
+
+# ----------------------------------------------------------------------------
+# 5. Build row-level prediction comparison
+# ----------------------------------------------------------------------------
+
+prediction_compare <- data.frame(
+  test_row = seq_len(nrow(test)),
+  actual = actual_dollars,
+  pred_r = pred_r_dollars,
+  pred_py = pred_py_dollars
+)
+
+# Signed difference:
+# positive = Python specification predicts more than R specification.
+prediction_compare$difference <- (
+  prediction_compare$pred_py -
+    prediction_compare$pred_r
+)
+
+# Absolute disagreement between the two fitted specifications.
+prediction_compare$abs_difference <- abs(
+  prediction_compare$difference
+)
+
+# Difference on the model's log-price scale.
+prediction_compare$log_difference <- (
+  pred_py_log -
+    pred_r_log
+)
+
+prediction_compare$abs_log_difference <- abs(
+  prediction_compare$log_difference
+)
+
+
+# ----------------------------------------------------------------------------
+# 6. Detailed prediction-disagreement statistics
+# ----------------------------------------------------------------------------
+
+cat("\n============================================================\n")
+cat("R vs PYTHON-SPECIFICATION PREDICTION DISAGREEMENT\n")
+cat("============================================================\n")
+
+cat(
+  "Test observations:",
+  nrow(prediction_compare),
+  "\n\n"
+)
+
+cat(
+  "Correlation between predictions:",
+  cor(
+    prediction_compare$pred_r,
+    prediction_compare$pred_py
+  ),
+  "\n\n"
+)
+
+cat(
+  "Mean signed difference (Python - R): $",
+  format(
+    round(mean(prediction_compare$difference)),
+    big.mark = ","
+  ),
+  "\n",
+  sep = ""
+)
+
+cat(
+  "Mean absolute difference: $",
+  format(
+    round(mean(prediction_compare$abs_difference)),
+    big.mark = ","
+  ),
+  "\n",
+  sep = ""
+)
+
+cat(
+  "Median absolute difference: $",
+  format(
+    round(median(prediction_compare$abs_difference)),
+    big.mark = ","
+  ),
+  "\n",
+  sep = ""
+)
+
+cat(
+  "Maximum absolute difference: $",
+  format(
+    round(max(prediction_compare$abs_difference)),
+    big.mark = ","
+  ),
+  "\n",
+  sep = ""
+)
+
+
+# Distribution of absolute dollar differences.
+abs_diff_quantiles <- quantile(
+  prediction_compare$abs_difference,
+  probs = c(
+    0,
+    0.25,
+    0.50,
+    0.75,
+    0.90,
+    0.95,
+    0.99,
+    1
+  )
+)
+
+cat("\nABSOLUTE-DIFFERENCE QUANTILES\n")
+print(
+  round(abs_diff_quantiles, 2)
+)
+
+
+# ----------------------------------------------------------------------------
+# 7. Compare each specification with the actual test SalePrice
+# ----------------------------------------------------------------------------
+
+prediction_compare$error_r <- abs(
+  prediction_compare$actual -
+    prediction_compare$pred_r
+)
+
+prediction_compare$error_py <- abs(
+  prediction_compare$actual -
+    prediction_compare$pred_py
+)
+
+prediction_compare$closer_model <- ifelse(
+  prediction_compare$error_r <
+    prediction_compare$error_py,
+  "R",
+  ifelse(
+    prediction_compare$error_py <
+      prediction_compare$error_r,
+    "Python specification",
+    "Tie"
+  )
+)
+
+cat("\n============================================================\n")
+cat("WHICH SPECIFICATION IS CLOSER TO ACTUAL SALEPRICE?\n")
+cat("============================================================\n")
+
+print(
+  table(prediction_compare$closer_model)
+)
+
+print(
+  round(
+    prop.table(
+      table(prediction_compare$closer_model)
+    ) * 100,
+    2
+  )
+)
+
+
+# ----------------------------------------------------------------------------
+# 8. Test-set performance for both models
+# ----------------------------------------------------------------------------
+
+model_compare <- data.frame(
+  Model = c(
+    "Final R BIC",
+    "Python BIC specification refit in R"
+  ),
+  
+  Predictors = c(
+    length(r_final_vars),
+    length(py_final_vars)
+  ),
+  
+  RMSE = c(
+    sqrt(
+      mean(
+        (
+          actual_dollars -
+            pred_r_dollars
+        )^2
+      )
+    ),
+    sqrt(
+      mean(
+        (
+          actual_dollars -
+            pred_py_dollars
+        )^2
+      )
+    )
+  ),
+  
+  MAE = c(
+    mean(
+      abs(
+        actual_dollars -
+          pred_r_dollars
+      )
+    ),
+    mean(
+      abs(
+        actual_dollars -
+          pred_py_dollars
+      )
+    )
+  ),
+  
+  MAPE = c(
+    mean(
+      abs(
+        (
+          actual_dollars -
+            pred_r_dollars
+        ) /
+          actual_dollars
+      )
+    ) * 100,
+    
+    mean(
+      abs(
+        (
+          actual_dollars -
+            pred_py_dollars
+        ) /
+          actual_dollars
+      )
+    ) * 100
+  )
+)
+
+cat("\n============================================================\n")
+cat("TEST-SET MODEL PERFORMANCE\n")
+cat("============================================================\n")
+
+print(
+  model_compare,
+  digits = 6,
+  row.names = FALSE
+)
+
+
+# ----------------------------------------------------------------------------
+# 9. Largest prediction disagreements
+# ----------------------------------------------------------------------------
+
+largest_disagreements <- prediction_compare[
+  order(
+    -prediction_compare$abs_difference
+  ),
+][1:10, ]
+
+cat("\n============================================================\n")
+cat("10 LARGEST R vs PYTHON-SPECIFICATION DISAGREEMENTS\n")
+cat("============================================================\n")
+
+print(
+  largest_disagreements[
+    ,
+    c(
+      "test_row",
+      "actual",
+      "pred_r",
+      "pred_py",
+      "difference",
+      "abs_difference",
+      "closer_model"
+    )
+  ],
+  digits = 7,
+  row.names = FALSE
+)
+
+
+# ----------------------------------------------------------------------------
+# 10. Plot absolute prediction disagreement
+# ----------------------------------------------------------------------------
+
+plot_prediction_difference <- ggplot(
+  prediction_compare,
+  aes(
+    x = actual,
+    y = abs_difference
+  )
+) +
+  geom_point(
+    alpha = 0.45,
+    color = brand_colors["blue"]
+  ) +
+  geom_smooth(
+    se = FALSE,
+    color = brand_colors["brick"],
+    linewidth = 0.8
+  ) +
+  portfolio_theme +
+  
+  # Add extra horizontal breathing room so the outer dollar labels
+  # do not get clipped at the plot boundary.
+  scale_x_continuous(
+    labels = scales::label_dollar(),
+    expand = expansion(mult = c(0.04, 0.08))
+  ) +
+  
+  scale_y_continuous(
+    labels = scales::label_dollar(),
+    expand = expansion(mult = c(0.02, 0.06))
+  ) +
+  
+  labs(
+    title = "R vs Python Model Prediction Difference",
+    
+    # Keep the subtitle deliberately short enough for the 7 x 7 canvas.
+    subtitle = paste0(
+      "43-predictor R BIC vs 45-predictor Python BIC",
+      "\nMean absolute difference = $",
+      format(
+        round(mean(prediction_compare$abs_difference)),
+        big.mark = ","
+      )
+    ),
+    
+    x = "Actual SalePrice",
+    y = "Absolute prediction difference"
+  ) +
+  
+  # Give long tick labels and the subtitle a little more exterior room.
+  theme(
+    plot.margin = margin(
+      t = 10,
+      r = 28,
+      b = 15,
+      l = 10
+    ),
+    plot.subtitle = element_text(
+      lineheight = 1.10,
+      margin = margin(b = 8)
+    )
+  )
+
+
+save_plot(
+  plot_prediction_difference,
+  "r_python_prediction_difference.png"
+)

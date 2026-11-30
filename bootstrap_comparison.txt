@@ -1,0 +1,18 @@
+PAIRED BOOTSTRAP MODEL COMPARISON (all three pairs)
+Bootstrap samples: 10,000   Seed: 42   Test houses: 546
+Positive difference = first model has the larger error.
+
+AIC minus LASSO
+  RMSE: $-42.18  (95% CI: $-162.96 to $73.94)  crosses zero: yes
+  MAE: $-16.09  (95% CI: $-81.53 to $44.10)  crosses zero: yes
+  MAPE: -0.0046 percentage points  (95% CI: -0.0357 to 0.0254)  crosses zero: yes
+
+BIC minus LASSO
+  RMSE: $694.19  (95% CI: $-231.78 to $1,759.97)  crosses zero: yes
+  MAE: $257.54  (95% CI: $-15.38 to $535.83)  crosses zero: yes
+  MAPE: 0.0920 percentage points  (95% CI: -0.0427 to 0.2251)  crosses zero: yes
+
+BIC minus AIC
+  RMSE: $736.37  (95% CI: $-229.45 to $1,863.38)  crosses zero: yes
+  MAE: $273.63  (95% CI: $6.27 to $549.63)  crosses zero: NO
+  MAPE: 0.0966 percentage points  (95% CI: -0.0361 to 0.2288)  crosses zero: yes

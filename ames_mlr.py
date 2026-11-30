@@ -41,6 +41,7 @@
 #    3. Run paired bootstrap resampling
 #    4. Calculate 95% bootstrap confidence intervals
 #    5. Report paired performance differences
+#    6. All three pairs, saved to bootstrap_comparison.txt
 #
 # G. Final model selection
 #    1. Designate the BIC model as the final model
@@ -62,6 +63,33 @@ from sklearn.linear_model import Lasso, LassoCV
 from sklearn.model_selection import KFold
 from sklearn.preprocessing import StandardScaler
 from matplotlib import font_manager
+
+# ---------------------------------------------------------------------------
+# PORTFOLIO CHART THEME — SINGLE SOURCE OF TRUTH
+# Edit srw-charts.mplstyle in the shared templates folder to change global
+# chart styling.
+# EDIT 2026-10-31: the style file now lives only in github/templates, one
+# level up from this project folder, instead of a copy next to this script.
+# ---------------------------------------------------------------------------
+SRW_THEME_FILE = Path(__file__).resolve().parent.parent / "templates" / "srw-charts.mplstyle"
+if not SRW_THEME_FILE.is_file():
+    raise FileNotFoundError(f"Portfolio chart theme not found: {SRW_THEME_FILE}")
+plt.style.use(str(SRW_THEME_FILE))
+# EDIT 2026-10-29: colours are read from the loaded style file instead of
+# being typed here, so changing srw-charts.mplstyle changes this chart too.
+SRW_FIELD = plt.rcParams["figure.facecolor"]      # page background
+SRW_PANEL = plt.rcParams["axes.facecolor"]        # plot area
+SRW_SAND = plt.rcParams["axes.titlecolor"]        # titles
+SRW_SALMON = plt.rcParams["text.color"]           # body text, axis labels
+SRW_TICK = plt.rcParams["xtick.labelcolor"]       # tick labels
+SRW_FRAME = plt.rcParams["axes.edgecolor"]        # axis lines
+SRW_PALETTE = plt.rcParams["axes.prop_cycle"].by_key()["color"]  # series colours
+# EDIT 2026-10-29: font roles. Titles in Montserrat (set here); everything
+# else uses the style file's body font (Helvetica, Arial fallback).
+SRW_FONT = "Montserrat"                              # titles only
+SRW_BODY_FONT = plt.rcParams["font.sans-serif"]      # body text, from style file
+SRW_DPI = 200
+
 
 # ------------------------------------------------------------
 # 1. Load the already-clean train and test sets
@@ -271,7 +299,11 @@ for predictor in selected_predictors:
 # Exterior_1st_PreCast and Exterior_2nd_PreCast are identical
 # across the training data. Keeping both makes the OLS design
 # matrix rank-deficient, so retain only Exterior_1st_PreCast.
-ols_predictors = selected_predictors.drop("Exterior_2nd_PreCast")
+# EDIT 2026-10-29: only drop the column if LASSO actually selected it.
+# The old line raised a KeyError on any run where it was not selected.
+ols_predictors = selected_predictors.drop(
+    "Exterior_2nd_PreCast", errors="ignore"
+)
 
 
 # ------------------------------------------------------------
@@ -639,6 +671,9 @@ rng = np.random.default_rng(42)
 # Store AIC - LASSO and BIC - LASSO differences.
 aic_minus_lasso = np.empty((n_bootstrap, 3))
 bic_minus_lasso = np.empty((n_bootstrap, 3))
+# EDIT 2026-10-31: third pair (BIC - AIC). Computed from the same resampled
+# houses inside the same loop, so the two existing pairs are unchanged.
+bic_minus_aic = np.empty((n_bootstrap, 3))
 
 n_test = len(actual_price)
 
@@ -676,6 +711,12 @@ for i in range(n_bootstrap):
     bic_minus_lasso[i] = (
         np.array(bic_metrics)
         - np.array(lasso_metrics)
+    )
+
+    # EDIT 2026-10-31: BIC - AIC for the same resampled houses.
+    bic_minus_aic[i] = (
+        np.array(bic_metrics)
+        - np.array(aic_metrics)
     )
 
 
@@ -757,6 +798,53 @@ for j, metric in enumerate(metric_names):
             f"(95% CI: {lower:.3f} to {upper:.3f})"
         )
 
+# ------------------------------------------------------------
+# 6. All three pairs, saved to a file  (EDIT 2026-10-31)
+# ------------------------------------------------------------
+
+# Writes every pairwise comparison (including the new BIC - AIC pair) with
+# its observed difference and 95% bootstrap interval to
+# bootstrap_comparison.txt in the project folder.
+bootstrap_pairs = [
+    ("AIC minus LASSO", aic_minus_lasso,
+     [aic_rmse - lasso_rmse, aic_mae - lasso_mae, aic_mape - lasso_mape]),
+    ("BIC minus LASSO", bic_minus_lasso,
+     [bic_rmse - lasso_rmse, bic_mae - lasso_mae, bic_mape - lasso_mape]),
+    ("BIC minus AIC", bic_minus_aic,
+     [bic_rmse - aic_rmse, bic_mae - aic_mae, bic_mape - aic_mape]),
+]
+
+bootstrap_lines = [
+    "PAIRED BOOTSTRAP MODEL COMPARISON (all three pairs)",
+    f"Bootstrap samples: {n_bootstrap:,}   Seed: 42   Test houses: {n_test}",
+    "Positive difference = first model has the larger error.",
+    "",
+]
+
+for pair_name, diffs, observed_values in bootstrap_pairs:
+    bootstrap_lines.append(pair_name)
+    for j, metric in enumerate(metric_names):
+        lower, upper = bootstrap_interval(diffs[:, j])
+        observed = observed_values[j]
+        crosses_zero = "yes" if lower <= 0 <= upper else "NO"
+        if metric in {"RMSE", "MAE"}:
+            bootstrap_lines.append(
+                f"  {metric}: ${observed:,.2f}  "
+                f"(95% CI: ${lower:,.2f} to ${upper:,.2f})  "
+                f"crosses zero: {crosses_zero}"
+            )
+        else:
+            bootstrap_lines.append(
+                f"  {metric}: {observed:.4f} percentage points  "
+                f"(95% CI: {lower:.4f} to {upper:.4f})  "
+                f"crosses zero: {crosses_zero}"
+            )
+    bootstrap_lines.append("")
+
+Path("bootstrap_comparison.txt").write_text("\n".join(bootstrap_lines))
+print("\n".join(bootstrap_lines))
+print("Saved: bootstrap_comparison.txt")
+
 # ============================================================
 # G. Final model selection
 # ============================================================
@@ -820,21 +908,20 @@ observed_log_price = y_test.to_numpy()
 predicted_log_price = np.log(pred_bic)
 
 
-# Exact colors used by the R portfolio theme.
-field = "#041F2C"
-blue = "#08415C"
-plum = "#511730"
-brick = "#8E443D"
-salmon = "#F7A399"
-plate = "#F4F0E6"
-
+# Chart role aliases come from the single shared theme at the top.
+field = SRW_FIELD
+blue = SRW_PALETTE[0]
+plum = SRW_PALETTE[2]
+brick = SRW_PALETTE[1]
+salmon = SRW_SALMON
+plate = SRW_PANEL
 
 # Create a square figure matching the dimensions and general
 # appearance of the corresponding R plot.
 # Match the 7 x 7 inch canvas used by the R portfolio plots.
 fig, ax = plt.subplots(
     figsize=(7, 7),
-    facecolor=plate
+    facecolor=field  # EDIT 2026-10-29: page-background colour, same as the R chart
 )
 
 ax.set_facecolor(plate)
@@ -882,19 +969,14 @@ ax.set_yticks(axis_ticks)
 # Match the minimal R grid styling.
 ax.set_axisbelow(True)
 
-ax.grid(
-    True,
-    which="major",
-    color=salmon,
-    linewidth=0.6
-)
+# EDIT 2026-10-29: the old full salmon grid override was removed. The style
+# file's faint horizontal-only grid now applies, matching the R chart.
 
 ax.minorticks_off()
 
 
-# Remove the surrounding box, matching theme_minimal() in R.
-for spine in ax.spines.values():
-    spine.set_visible(False)
+# EDIT 2026-10-29: keep the left and bottom axis lines (style file colour),
+# matching the R chart; only the top and right are hidden (style file default).
 
 
 # Format tick labels.
@@ -902,19 +984,24 @@ ax.tick_params(
     axis="both",
     which="both",
     length=0,
+    # EDIT 2026-10-29: 8 pt gap between tick labels and axes, so the x and y
+    # "10.5" labels no longer collide in the bottom-left corner.
+    pad=8,
     labelsize=12,
-    colors=field
+    # EDIT 2026-10-29: was colors=field (background navy), which made the
+    # tick labels invisible on the dark panel. Now the theme tick colour.
+    colors=SRW_TICK
 )
-# Force Montserrat Regular for tick labels.
+# Tick labels in the body font (EDIT 2026-10-29: was Montserrat).
 plt.setp(
     ax.get_xticklabels(),
-    fontfamily="Montserrat",
+    fontfamily=SRW_BODY_FONT,  # EDIT 2026-10-29: body font
     fontweight=400
 )
 
 plt.setp(
     ax.get_yticklabels(),
-    fontfamily="Montserrat",
+    fontfamily=SRW_BODY_FONT,  # EDIT 2026-10-29: body font
     fontweight=400
 )
 
@@ -922,18 +1009,18 @@ plt.setp(
 ax.set_xlabel(
     "Observed log(SalePrice)",
     fontsize=13,
-    fontfamily="Montserrat",
+    fontfamily=SRW_BODY_FONT,  # EDIT 2026-10-29: body font
     fontweight=400,
-    color=field,
+    color=SRW_SALMON,  # EDIT 2026-10-29: was field (invisible on dark panel)
     labelpad=10
 )
 
 ax.set_ylabel(
     "Predicted log(SalePrice)",
     fontsize=13,
-    fontfamily="Montserrat",
+    fontfamily=SRW_BODY_FONT,  # EDIT 2026-10-29: body font
     fontweight=400,
-    color=field,
+    color=SRW_SALMON,  # EDIT 2026-10-29: was field (invisible on dark panel)
     labelpad=10
 )
 
@@ -947,35 +1034,35 @@ fig.subplots_adjust(
 )
 
 
-# Left-aligned title.
+# EDIT 2026-10-29: title and subtitle centred over the plot, as in the R chart.
 fig.text(
-    0.14,
+    0.555,
     0.965,
     "Predicted vs Actual — Test Set (Python)",
-    ha="left",
+    ha="center",
     va="top",
     fontsize=18,
-    fontfamily="Archivo Black",
-    fontweight=400,
-    color=plum
+    fontfamily=SRW_FONT,
+    fontweight="bold",  # EDIT 2026-10-29: bold, matching the R chart title
+    color=SRW_SAND
 )
 
 
 # Two-line subtitle using the metrics calculated from pred_bic.
 fig.text(
-    0.14,
+    0.555,
     0.915,
     (
         f"Test RMSE = ${plot_rmse:,.0f}  |  "
         f"Test MAPE = {plot_mape:.2f}%\n"
         "Visual spread reflects proportional error"
     ),
-    ha="left",
+    ha="center",
     va="top",
     fontsize=13,
-    fontfamily="Montserrat",
+    fontfamily=SRW_BODY_FONT,  # EDIT 2026-10-29: subtitle in body font
     fontweight=400,
-    color=field
+    color=SRW_SALMON
 )
 # Create the output folder if it does not already exist.
 Path("images").mkdir(exist_ok=True)
@@ -984,7 +1071,12 @@ Path("images").mkdir(exist_ok=True)
 fig.savefig(
     "images/predicted_vs_actual_test_python.png",
     dpi=200,
-    facecolor=plate
+    facecolor=field  # EDIT 2026-10-29: page-background colour, same as the R chart
 )
 
 plt.close(fig)
+
+# Export final BIC test predictions for the R/Python house-by-house comparison.
+pd.DataFrame({"pred_dollars": np.asarray(pred_bic)}).to_csv(
+    "py_test_predictions.csv", index=False
+)
